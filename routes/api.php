@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Admin\JobSourceController;
 use App\Http\Controllers\Api\V1\Admin\ReportController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\AdvisorController;
+use App\Http\Controllers\Api\V1\ProfessionController;
 use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\ApplicationController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -32,6 +33,9 @@ Route::prefix('v1')->group(function () {
         Route::post('login', [AuthController::class, 'login'])
             ->middleware('throttle:5,1');
     });
+
+    // ── Public reference data ───────────────────────────────────────────────
+    Route::get('professions', [ProfessionController::class, 'index']);
 
     // ── Authenticated routes ────────────────────────────────────────────────
     Route::middleware('auth:sanctum')->group(function () {

@@ -63,6 +63,8 @@ class AuthController extends Controller
 
         $this->audit->log('auth.login', $user->id, $user);
 
+        $user->load('candidateProfile.profession', 'candidateProfile.specialty');
+
         return $this->success([
             'user'  => new UserResource($user),
             'token' => $token,

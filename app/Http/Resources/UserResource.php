@@ -19,6 +19,20 @@ class UserResource extends JsonResource
             'onboarding_completed'  => $this->onboarding_completed,
             'roles'                 => $this->getRoleNames(),
             'created_at'            => $this->created_at?->toISOString(),
+            'candidate_profile'     => $this->whenLoaded('candidateProfile', function () {
+                $profile = $this->candidateProfile;
+                return $profile ? [
+                    'profession_id'    => $profile->profession_id,
+                    'specialty_id'     => $profile->specialty_id,
+                    'profession'       => $profile->profession ? ['id' => $profile->profession->id, 'name' => $profile->profession->name] : null,
+                    'specialty'        => $profile->specialty  ? ['id' => $profile->specialty->id,  'name' => $profile->specialty->name]  : null,
+                    'current_country'  => $profile->current_country,
+                    'experience_years' => $profile->experience_years,
+                    'nhs_band_preference'    => $profile->nhs_band_preference,
+                    'sponsorship_required'   => $profile->sponsorship_required,
+                    'onboarding_completed_at'=> $profile->onboarding_completed_at?->toISOString(),
+                ] : null;
+            }),
         ];
     }
 }

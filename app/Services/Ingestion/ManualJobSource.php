@@ -10,11 +10,16 @@ class ManualJobSource implements JobSourceInterface
 {
     /**
      * Manual sources don't fetch — jobs are created directly via admin API.
-     * This implementation exists to satisfy the interface for consistency.
      */
     public function fetch(JobSource $source): array
     {
         return [];
+    }
+
+    public function stream(JobSource $source): \Generator
+    {
+        return; // no-op generator
+        yield;  // make this a generator function
     }
 
     public function supports(string $type): bool

@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Models\Job;
+use App\Models\Job as JobModel;
 use App\Services\Jobs\JobClassificationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -17,15 +17,16 @@ class ProcessJobClassification implements ShouldQueue
     public int $tries   = 2;
     public int $backoff = 30;
 
-    public function __construct(public Job $job) {}
+    // Named $jobModel to avoid conflict with InteractsWithQueue::$job
+    public function __construct(public JobModel $jobModel) {}
 
     public function handle(JobClassificationService $classifier): void
     {
-        $this->classifier->classify($this->job);
+        $classifier->classify($this->jobModel);
     }
 
-    public function queue(): string
+    public function tags(): array
     {
-        return 'job-processing';
+        return ['job:' . $this->jobModel->id];
     }
 }

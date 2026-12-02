@@ -17,16 +17,14 @@ class FetchJobsFromSource implements ShouldQueue
     public int $tries   = 3;
     public int $backoff = 60; // seconds
 
-    public function __construct(public JobSource $source) {}
+    public function __construct(public JobSource $source)
+    {
+        $this->onQueue('job-import');
+    }
 
     public function handle(JobIngestionService $ingestion): void
     {
         $ingestion->ingest($this->source);
-    }
-
-    public function queue(): string
-    {
-        return 'job-import';
     }
 
     public function tags(): array

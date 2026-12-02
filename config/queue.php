@@ -73,40 +73,36 @@ return [
             'after_commit' => false,
         ],
 
-        // Named queue connections — each maps to the same Redis but separate queue names
+        // Named queue connections — using database driver (switch to redis in production)
         'job-import' => [
-            'driver'       => 'redis',
-            'connection'   => 'default',
+            'driver'       => 'database',
+            'table'        => env('DB_QUEUE_TABLE', 'queue_jobs'),
             'queue'        => 'job-import',
             'retry_after'  => 300,
-            'block_for'    => null,
             'after_commit' => false,
         ],
 
         'job-processing' => [
-            'driver'       => 'redis',
-            'connection'   => 'default',
+            'driver'       => 'database',
+            'table'        => env('DB_QUEUE_TABLE', 'queue_jobs'),
             'queue'        => 'job-processing',
             'retry_after'  => 120,
-            'block_for'    => null,
             'after_commit' => false,
         ],
 
         'notifications' => [
-            'driver'       => 'redis',
-            'connection'   => 'default',
+            'driver'       => 'database',
+            'table'        => env('DB_QUEUE_TABLE', 'queue_jobs'),
             'queue'        => 'notifications',
             'retry_after'  => 60,
-            'block_for'    => null,
             'after_commit' => false,
         ],
 
         'ai' => [
-            'driver'       => 'redis',
-            'connection'   => 'default',
+            'driver'       => 'database',
+            'table'        => env('DB_QUEUE_TABLE', 'queue_jobs'),
             'queue'        => 'ai',
             'retry_after'  => 180,
-            'block_for'    => null,
             'after_commit' => false,
         ],
 

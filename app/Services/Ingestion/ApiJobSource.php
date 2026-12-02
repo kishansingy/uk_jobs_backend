@@ -12,6 +12,11 @@ class ApiJobSource implements JobSourceInterface
 {
     public function fetch(JobSource $source): array
     {
+        return iterator_to_array($this->stream($source), false);
+    }
+
+    public function stream(JobSource $source): \Generator
+    {
         if (! $source->authorised) {
             throw new RuntimeException("Source [{$source->name}] is not authorised for fetching.");
         }
@@ -34,10 +39,9 @@ class ApiJobSource implements JobSourceInterface
 
         $items = $this->extractItems($response->json(), $config['data_path'] ?? null);
 
-        return array_map(
-            fn(array $item) => $this->normalise($item, $config),
-            $items
-        );
+        foreach ($items as $item) {
+            yield $this->normalise($item, $config);
+        }
     }
 
     public function supports(string $type): bool

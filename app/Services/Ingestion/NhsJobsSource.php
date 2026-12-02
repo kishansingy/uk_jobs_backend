@@ -40,11 +40,16 @@ class NhsJobsSource implements JobSourceInterface
 
     public function fetch(JobSource $source): array
     {
+        return iterator_to_array($this->stream($source), false);
+    }
+
+    public function stream(JobSource $source): \Generator
+    {
         $config   = $source->configuration ?? [];
         $keyword  = $config['keyword']  ?? '';
         $location = $config['location'] ?? '';
         $country  = $config['country']  ?? 'GB-ENG';
-        $hardCap  = (int) ($config['max_pages'] ?? 5); // default 5 pages; 0 = no cap
+        $hardCap  = (int) ($config['max_pages'] ?? 5);
 
         $baseParams = array_filter([
             'keyword'        => $keyword,
@@ -56,37 +61,41 @@ class NhsJobsSource implements JobSourceInterface
             'language'       => 'en',
         ], fn($v) => $v !== '' && $v !== null);
 
-        // ── Page 1: discover total pages ──────────────────────────────────────
+        // Page 1: discover total pages
         $firstHtml  = $this->fetchPage($baseParams);
         $firstCrawl = new Crawler($firstHtml);
         $totalPages = $this->detectTotalPages($firstCrawl);
-
-        // 0 = no cap, otherwise limit to hardCap
-        $maxPages = $hardCap > 0 ? min($hardCap, $totalPages) : $totalPages;
+        $maxPages   = $hardCap > 0 ? min($hardCap, $totalPages) : $totalPages;
 
         Log::info("NHS Jobs [{$source->name}]: {$totalPages} total pages, scraping {$maxPages}.");
 
-        $jobs = $this->parseJobs($firstCrawl, $keyword, $location, $country);
+        // Yield page 1 jobs immediately
+        foreach ($this->parseJobs($firstCrawl, $keyword, $location, $country) as $job) {
+            yield $job;
+        }
 
-        // ── Pages 2 → N ───────────────────────────────────────────────────────
+        // Pages 2 → N — yield each page then discard it from memory
         for ($page = 2; $page <= $maxPages; $page++) {
-            usleep(600_000); // 0.6s polite delay to avoid rate limiting
+            usleep(600_000);
 
             try {
                 $html    = $this->fetchPage(array_merge($baseParams, ['page' => $page]));
                 $crawler = new Crawler($html);
                 $found   = $this->parseJobs($crawler, $keyword, $location, $country);
-                $jobs    = array_merge($jobs, $found);
 
                 Log::info("NHS Jobs [{$source->name}]: page {$page}/{$maxPages} — " . count($found) . " jobs.");
+
+                foreach ($found as $job) {
+                    yield $job;
+                }
+
+                // Free the crawler from memory before next page
+                unset($html, $crawler, $found);
             } catch (\Throwable $e) {
-                // Stop gracefully and return what we have so far
                 Log::warning("NHS Jobs [{$source->name}]: stopped at page {$page} — " . $e->getMessage());
                 break;
             }
         }
-
-        return $jobs;
     }
 
     public function supports(string $type): bool

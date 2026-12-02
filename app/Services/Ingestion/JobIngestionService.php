@@ -5,6 +5,7 @@ namespace App\Services\Ingestion;
 use App\Contracts\JobSourceInterface;
 use App\DTOs\JobData;
 use App\Enums\JobStatus;
+use App\Jobs\ProcessJobClassification;
 use App\Models\Job;
 use App\Models\JobImportLog;
 use App\Models\JobSource;
@@ -28,26 +29,26 @@ class JobIngestionService
 
         try {
             $handler = $this->resolveHandler($source);
-            $jobs    = $handler->fetch($source);
-
-            $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+            $stats   = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+            $total   = 0;
 
             // Wipe existing jobs for this source before inserting fresh data.
-            // Useful for scraped sources where we can't diff — just reload clean.
             $config = $source->configuration ?? [];
             if (! empty($config['wipe_before_import'])) {
                 Job::where('source_id', $source->id)->delete();
                 Log::info("Wiped existing jobs for source [{$source->name}] before fresh import.");
             }
 
-            foreach ($jobs as $jobData) {
+            // Stream jobs one at a time to avoid loading all pages into memory
+            foreach ($handler->stream($source) as $jobData) {
                 $result = $this->upsertJob($source, $jobData);
                 $stats[$result]++;
+                $total++;
             }
 
             $log->update([
                 'status'          => 'completed',
-                'records_fetched' => count($jobs),
+                'records_fetched' => $total,
                 'records_created' => $stats['created'],
                 'records_updated' => $stats['updated'],
                 'records_skipped' => $stats['skipped'],
@@ -119,7 +120,7 @@ class JobIngestionService
             return 'updated';
         }
 
-        Job::create([
+        $job = Job::create([
             'source_id'       => $source->id,
             'external_id'     => $data->externalId,
             'title'           => $data->title,
@@ -142,6 +143,11 @@ class JobIngestionService
             'last_seen_at'    => now(),
             'last_updated_at' => now(),
         ]);
+
+        // Classify synchronously during import — avoids needing a separate manual step.
+        // Uses the deterministic keyword classifier (no AI call) so it's fast enough
+        // to run inline per-job during the scrape stream.
+        ProcessJobClassification::dispatch($job)->onQueue('job-processing');
 
         return 'created';
     }

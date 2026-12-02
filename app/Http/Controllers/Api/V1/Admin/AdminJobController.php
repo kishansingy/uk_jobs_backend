@@ -36,7 +36,12 @@ class AdminJobController extends Controller
             JobDetailResource::collection($jobs),
             'Jobs retrieved',
             200,
-            ['total' => $jobs->total()]
+            [
+                'total'        => $jobs->total(),
+                'last_page'    => $jobs->lastPage(),
+                'current_page' => $jobs->currentPage(),
+                'per_page'     => $jobs->perPage(),
+            ]
         );
     }
 

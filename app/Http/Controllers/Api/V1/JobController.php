@@ -9,6 +9,7 @@ use App\Http\Resources\JobResource;
 use App\Http\Traits\ApiResponse;
 use App\Models\SavedJob;
 use App\Repositories\Contracts\JobRepositoryInterface;
+use App\Services\Ingestion\NhsJobsDetailScraper;
 use App\Services\Jobs\JobMatchingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,8 @@ class JobController extends Controller
 
     public function __construct(
         private JobRepositoryInterface $jobs,
-        private JobMatchingService $matching
+        private JobMatchingService $matching,
+        private NhsJobsDetailScraper $detailScraper,
     ) {}
 
     public function index(JobSearchRequest $request): JsonResponse
@@ -49,6 +51,18 @@ class JobController extends Controller
 
         if (! $job) {
             return $this->error('Job not found', 404);
+        }
+
+        // Enrich with detail-page data if not yet done.
+        // NHS Jobs descriptions are JS-rendered (not scrapeable), but the
+        // person specification (requirements/qualifications) is in the HTML
+        // and worth fetching once. Skip if already enriched.
+        $needsEnrichment = empty($job->requirements) && empty($job->qualifications)
+            && ! empty($job->source_url)
+            && str_contains($job->source_url, 'jobs.nhs.uk');
+
+        if ($needsEnrichment) {
+            $job = $this->detailScraper->enrich($job);
         }
 
         // Compute match score if user is authenticated

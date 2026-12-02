@@ -13,6 +13,11 @@ class XmlJobSource implements JobSourceInterface
 {
     public function fetch(JobSource $source): array
     {
+        return iterator_to_array($this->stream($source), false);
+    }
+
+    public function stream(JobSource $source): \Generator
+    {
         if (! $source->authorised) {
             throw new RuntimeException("Source [{$source->name}] is not authorised.");
         }
@@ -36,10 +41,9 @@ class XmlJobSource implements JobSourceInterface
         $itemPath = $config['item_path'] ?? 'vacancy';
         $items    = $xml->xpath("//{$itemPath}") ?: [];
 
-        return array_map(
-            fn(SimpleXMLElement $item) => $this->normalise($item, $config),
-            $items
-        );
+        foreach ($items as $item) {
+            yield $this->normalise($item, $config);
+        }
     }
 
     public function supports(string $type): bool
