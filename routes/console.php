@@ -49,8 +49,7 @@ Schedule::call(function () {
 
 })->everyFiveMinutes()
   ->name('fetch-all-sources-hourly')
-  ->withoutOverlapping()
-  ->runInBackground();
+  ->withoutOverlapping();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // JOB MAINTENANCE — close expired/expiring jobs daily at 1am
