@@ -3,55 +3,73 @@
 use App\Jobs\CloseExpiredJobs;
 use App\Jobs\FetchJobsFromSource;
 use App\Jobs\SendJobAlertNotifications;
-use App\Models\CandidateProfile;
 use App\Models\JobSource;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
-// Every 5 minutes: only fetch sources whose profession has registered users.
-// Also respects each source's own fetch_interval_minutes to avoid over-fetching.
+// ─────────────────────────────────────────────────────────────────────────────
+// JOB IMPORT — every hour, all registered categories
+//
+// Strategy:
+//   - Runs every 5 minutes but each source has its own fetch_interval_minutes
+//     (default 60) so each source only actually fetches once per hour.
+//   - Fetches ALL active/authorised pull sources — not filtered by profession.
+//     This ensures every category stays up-to-date regardless of which
+//     candidate professions are registered.
+//   - Deduplication is handled inside JobIngestionService::upsertJob() using
+//     external_id — existing jobs are updated, new ones inserted, nothing duplicated.
+// ─────────────────────────────────────────────────────────────────────────────
 Schedule::call(function () {
-    $now = now();
-
-    // Get profession IDs that have at least one registered user profile
-    $activeProfessionIds = CandidateProfile::whereNotNull('profession_id')
-        ->distinct()
-        ->pluck('profession_id')
-        ->toArray();
-
-    if (empty($activeProfessionIds)) {
-        return; // No registered users yet — nothing to fetch
-    }
+    $now     = now();
+    $queued  = 0;
+    $skipped = 0;
 
     JobSource::where('active', true)
         ->where('authorised', true)
         ->where('fetch_method', 'pull')
-        ->where(function ($q) use ($activeProfessionIds) {
-            // Include sources that match a registered profession,
-            // OR sources with no profession_id (generic/catch-all sources)
-            $q->whereIn('profession_id', $activeProfessionIds)
-              ->orWhereNull('profession_id');
-        })
+        ->orderBy('id')
         ->get()
-        ->each(function (JobSource $source) use ($now) {
+        ->each(function (JobSource $source) use ($now, &$queued, &$skipped) {
             $interval = $source->fetch_interval_minutes ?? 60;
 
-            // Skip if imported more recently than its interval
-            if ($source->last_success_at && $source->last_success_at->diffInMinutes($now) < $interval) {
+            // Skip if this source was successfully fetched within its interval
+            if ($source->last_success_at &&
+                $source->last_success_at->diffInMinutes($now) < $interval) {
+                $skipped++;
                 return;
             }
 
             FetchJobsFromSource::dispatch($source);
+            $queued++;
         });
-})->everyFiveMinutes()->name('fetch-active-profession-sources')->withoutOverlapping();
 
-// Mark closing_soon and expired jobs daily at 1am
-Schedule::job(new CloseExpiredJobs())->dailyAt('01:00')->name('close-expired-jobs');
+    if ($queued > 0) {
+        Log::info("Scheduler: queued {$queued} source(s) for import, skipped {$skipped} (within interval).");
+    }
 
-// Daily alert notifications at 7am
-Schedule::job(new SendJobAlertNotifications('daily'))->dailyAt('07:00')->name('daily-alerts');
+})->everyFiveMinutes()
+  ->name('fetch-all-sources-hourly')
+  ->withoutOverlapping()
+  ->runInBackground();
 
-// Weekly alert notifications Monday 7am
-Schedule::job(new SendJobAlertNotifications('weekly'))->weeklyOn(1, '07:00')->name('weekly-alerts');
+// ─────────────────────────────────────────────────────────────────────────────
+// JOB MAINTENANCE — close expired/expiring jobs daily at 1am
+// ─────────────────────────────────────────────────────────────────────────────
+Schedule::job(new CloseExpiredJobs())
+    ->dailyAt('01:00')
+    ->name('close-expired-jobs');
 
-// Instant alerts — check every 15 minutes
-Schedule::job(new SendJobAlertNotifications('instant'))->everyFifteenMinutes()->name('instant-alerts');
+// ─────────────────────────────────────────────────────────────────────────────
+// ALERT NOTIFICATIONS
+// ─────────────────────────────────────────────────────────────────────────────
+Schedule::job(new SendJobAlertNotifications('daily'))
+    ->dailyAt('07:00')
+    ->name('daily-alerts');
+
+Schedule::job(new SendJobAlertNotifications('weekly'))
+    ->weeklyOn(1, '07:00')
+    ->name('weekly-alerts');
+
+Schedule::job(new SendJobAlertNotifications('instant'))
+    ->everyFifteenMinutes()
+    ->name('instant-alerts');
