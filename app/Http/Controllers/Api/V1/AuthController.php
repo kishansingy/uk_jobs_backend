@@ -37,10 +37,14 @@ class AuthController extends Controller
 
         $this->audit->log('user.registered', $user->id, $user);
 
+        // Load profile relation so UserResource can include it
+        // (new user has no profile yet — returns null, which is correct)
+        $user->load('candidateProfile.profession', 'candidateProfile.specialty');
+
         return $this->created([
             'user'  => new UserResource($user),
             'token' => $token,
-        ], 'Registration successful. Please verify your email.');
+        ], 'Registration successful.');
     }
 
     public function login(LoginRequest $request): JsonResponse
