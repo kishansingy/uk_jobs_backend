@@ -33,12 +33,19 @@ class AuthController extends Controller
 
         $user->assignRole('free-user');
 
+        // Create a candidate profile immediately so location preference is stored
+        // and admin can see it from day one — no need for a separate onboarding step.
+        $user->candidateProfile()->create([
+            'current_country'          => $request->country,
+            'job_location_preference'  => $request->job_location_preference,
+            'registration_ip'          => $request->ip(),
+        ]);
+
         $token = $user->createToken('api')->plainTextToken;
 
         $this->audit->log('user.registered', $user->id, $user);
 
         // Load profile relation so UserResource can include it
-        // (new user has no profile yet — returns null, which is correct)
         $user->load('candidateProfile.profession', 'candidateProfile.specialty');
 
         return $this->created([

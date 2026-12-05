@@ -10,7 +10,8 @@ class CandidateProfile extends Model
 {
     protected $fillable = [
         'user_id', 'profession_id', 'specialty_id',
-        'current_country', 'uk_location_preference', 'experience_years',
+        'current_country', 'uk_location_preference', 'job_location_preference',
+        'registration_ip', 'experience_years',
         'registration_body', 'registration_status', 'uk_registration_status',
         'sponsorship_required', 'nhs_band_preference',
         'profile_photo_path', 'professional_summary',

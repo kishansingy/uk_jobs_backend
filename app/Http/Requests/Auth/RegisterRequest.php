@@ -11,11 +11,12 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'     => ['required', 'string', 'max:255'],
-            'email'    => ['required', 'email:rfc,dns', 'max:255', 'unique:users,email'],
-            'phone'    => ['nullable', 'string', 'max:30'],
-            'country'  => ['nullable', 'string', 'max:100'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'name'                  => ['required', 'string', 'max:255'],
+            'email'                 => ['required', 'email:rfc,dns', 'max:255', 'unique:users,email'],
+            'phone'                 => ['nullable', 'string', 'max:30'],
+            'country'               => ['nullable', 'string', 'max:100'],
+            'password'              => ['required', 'string', 'min:8', 'confirmed'],
+            'job_location_preference' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

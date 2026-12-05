@@ -18,14 +18,16 @@ class UserController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $users = User::with('roles')
-            ->when($request->has('search'), fn($q) =>
-                $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('email', 'like', "%{$request->search}%")
+        $users = User::with(['roles', 'candidateProfile.profession', 'candidateProfile.specialty'])
+            ->when($request->filled('search'), fn($q) =>
+                $q->where(function ($q) use ($request) {
+                    $q->where('name',  'like', "%{$request->search}%")
+                      ->orWhere('email', 'like', "%{$request->search}%")
+                      ->orWhere('phone', 'like', "%{$request->search}%");
+                })
             )
-            ->when($request->has('role'), fn($q) =>
-                $q->role($request->role)
-            )
+            ->when($request->filled('role'), fn($q) => $q->role($request->role))
+            ->when($request->filled('active'), fn($q) => $q->where('active', $request->active))
             ->orderByDesc('created_at')
             ->paginate(25);
 
@@ -33,7 +35,12 @@ class UserController extends Controller
             UserResource::collection($users),
             'Users retrieved',
             200,
-            ['total' => $users->total()]
+            [
+                'total'        => $users->total(),
+                'last_page'    => $users->lastPage(),
+                'current_page' => $users->currentPage(),
+                'per_page'     => $users->perPage(),
+            ]
         );
     }
 
